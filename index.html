@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QQQ Open/Close &amp; % Gain/Loss Dashboard</title>
+  <meta name="description" content="Interactive Invesco QQQ Trust (QQQ) dashboard showing daily open and close prices, OHLC candlesticks, and percentage gain/loss." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%232563eb'/><text x='16' y='21' font-family='system-ui,sans-serif' font-size='12' font-weight='700' text-anchor='middle' fill='white'>Q</text></svg>" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --card-subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --fg: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --success: #16a34a;
+      --success-bg: rgba(22, 163, 74, 0.12);
+      --error: #dc2626;
+      --error-bg: rgba(220, 38, 38, 0.12);
+      --open-line: #d97706;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --tooltip-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --card: #111827;
+      --card-subtle: #1e293b;
+      --border: #243044;
+      --fg: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-fg: #ffffff;
+      --success: #22c55e;
+      --success-bg: rgba(34, 197, 94, 0.15);
+      --error: #ef4444;
+      --error-bg: rgba(239, 68, 68, 0.15);
+      --open-line: #f59e0b;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --tooltip-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--fg);
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.18s ease, color 0.18s ease;
+    }
+
+    .container { max-width: 1280px; margin: 0 auto; padding: 20px 16px 32px; display: flex; flex-direction: column; gap: 20px; }
+    @media (min-width: 640px) { .container { padding: 24px 24px 36px; } }
+
+    .mono, .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+    /* Header */
+    header {
+      display: flex; flex-direction: column; gap: 16px;
+      padding-bottom: 16px; border-bottom: 1px solid var(--border);
+    }
+    @media (min-width: 1024px) {
+      header { flex-direction: row; align-items: center; justify-content: space-between; }
+    }
+    .title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .ticker {
+      display: inline-flex; align-items: center; padding: 3px 9px;
+      border-radius: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em;
+      background: var(--primary); color: var(--primary-fg);
+    }
+    h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    @media (min-width: 640px) { h1 { font-size: 24px; } }
+    .pill-meta {
+      display: inline-flex; align-items: center; padding: 2px 10px;
+      border-radius: 999px; font-size: 12px; color: var(--muted);
+      background: var(--card); border: 1px solid var(--border);
+    }
+    .subtitle { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .seg {
+      display: inline-flex; padding: 3px; border-radius: 9px;
+      background: var(--card); border: 1px solid var(--border); box-shadow: var(--shadow);
+    }
+    .seg-subtle { background: var(--card-subtle); box-shadow: none; }
+    .seg button {
+      border: 0; background: transparent; color: var(--muted);
+      font-size: 12px; font-weight: 600; padding: 6px 11px; border-radius: 6px;
+      cursor: pointer; white-space: nowrap; transition: background-color 0.12s, color 0.12s;
+    }
+    .seg button:hover { color: var(--fg); }
+    .seg button.active { background: var(--primary); color: var(--primary-fg); }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 11px; border-radius: 9px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--card); color: var(--fg);
+      cursor: pointer; box-shadow: var(--shadow); transition: background-color 0.12s;
+    }
+    .btn:hover { background: var(--card-subtle); }
+    .btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    /* Status Banner */
+    .status {
+      display: none; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 14px; border-radius: 9px; font-size: 12px; font-weight: 500;
+      border: 1px solid var(--border);
+    }
+    .status.show { display: flex; }
+    .status button { border: 0; background: transparent; color: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+
+    /* KPI Grid */
+    .kpis { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    @media (min-width: 640px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 1024px) { .kpis { grid-template-columns: repeat(4, 1fr); } }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; box-shadow: var(--shadow);
+    }
+    .kpi { padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+    .kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+    .kpi-label { font-weight: 600; }
+    .kpi-main { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .kpi-val { font-size: 26px; font-weight: 700; letter-spacing: -0.025em; }
+    .kpi-sub { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+    .badge {
+      display: inline-flex; align-items: center; padding: 2px 8px;
+      border-radius: 6px; font-size: 12px; font-weight: 700;
+    }
+    .up { color: var(--success); }
+    .down { color: var(--error); }
+    .badge.up { background: var(--success-bg); }
+    .badge.down { background: var(--error-bg); }
+    .badge.flat { background: var(--card-subtle); color: var(--muted); }
+
+    /* Charts Grid */
+    .charts { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    @media (min-width: 1120px) { .charts { grid-template-columns: 2fr 1fr; } }
+    .chart-card { padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .chart-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .chart-head h2 { margin: 0; font-size: 14px; font-weight: 700; }
+    .chart-head p { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+    .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 4px; font-size: 12px; color: var(--muted); }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+    .chart-box { position: relative; width: 100%; height: 295px; }
+    @media (min-width: 640px) { .chart-box { height: 325px; } }
+    canvas { width: 100%; height: 100%; display: block; }
+
+    /* Table */
+    .table-card { overflow: hidden; }
+    .table-head {
+      padding: 16px; border-bottom: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    @media (min-width: 640px) {
+      .table-head { flex-direction: row; align-items: center; justify-content: space-between; }
+    }
+    .table-head h2 { margin: 0; font-size: 14px; font-weight: 700; }
+    .table-head p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .table-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .search-input {
+      padding: 7px 11px; border-radius: 8px; font-size: 12px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--fg);
+      width: 190px; outline: none;
+    }
+    .search-input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16); }
+
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 740px; text-align: left; }
+    thead tr { background: var(--card-subtle); border-bottom: 1px solid var(--border); color: var(--muted); }
+    th { padding: 10px 12px; font-weight: 600; white-space: nowrap; }
+    th:first-child, td:first-child { padding-left: 16px; }
+    th:last-child, td:last-child { padding-right: 16px; }
+    th.right, td.right { text-align: right; }
+    th.sortable { cursor: pointer; user-select: none; }
+    th.sortable:hover { color: var(--fg); }
+    tbody tr { border-bottom: 1px solid var(--border); transition: background-color 0.1s; }
+    tbody tr:last-child { border-bottom: 0; }
+    tbody tr:hover { background: var(--bg); }
+    td { padding: 10px 12px; vertical-align: middle; }
+    .date-sub { color: var(--muted); font-weight: 400; font-size: 12px; }
+    .range-cell { width: 145px; }
+    .range-track { position: relative; height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; }
+    .range-fill { position: absolute; top: 0; bottom: 0; border-radius: 999px; }
+    .range-ends { display: flex; justify-content: space-between; margin-top: 3px; color: var(--muted); }
+
+    /* Footer */
+    footer {
+      display: flex; flex-direction: column; gap: 6px;
+      font-size: 12px; color: var(--muted); padding-top: 4px;
+    }
+    @media (min-width: 640px) {
+      footer { flex-direction: row; align-items: center; justify-content: space-between; }
+    }
+    footer p { margin: 0; }
+    .link-btn { border: 0; background: transparent; color: var(--fg); text-decoration: underline; font-size: 12px; cursor: pointer; padding: 0; }
+
+    /* Tooltip */
+    .tooltip {
+      position: fixed; pointer-events: none; z-index: 60;
+      opacity: 0; transition: opacity 0.1s ease;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; box-shadow: var(--tooltip-shadow);
+      padding: 10px 12px; font-size: 12px; min-width: 220px;
+    }
+    .tooltip.visible { opacity: 1; }
+    .tt-date { font-weight: 700; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--border); }
+    .tt-row { display: flex; justify-content: space-between; gap: 16px; margin: 2px 0; }
+    .tt-row .k { color: var(--muted); }
+    .tt-sep { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="title-row">
+          <span class="ticker">QQQ</span>
+          <h1>Invesco QQQ Trust Dashboard</h1>
+          <span id="datasetBadge" class="pill-meta">Loading…</span>
+        </div>
+        <p class="subtitle">Daily open &amp; close prices, intraday range, and percentage gain/loss.</p>
+      </div>
+
+      <div class="controls">
+        <div class="seg" role="group" aria-label="Percentage calculation mode">
+          <button id="modeCloseBtn" type="button">Close vs Prev Close</button>
+          <button id="modeOpenBtn" type="button">Open → Close</button>
+        </div>
+
+        <div class="seg" role="group" aria-label="Timeframe selector">
+          <button data-tf="5" type="button" class="tf-btn">5D</button>
+          <button data-tf="10" type="button" class="tf-btn">10D</button>
+          <button data-tf="20" type="button" class="tf-btn">20D</button>
+          <button data-tf="all" type="button" class="tf-btn">ALL</button>
+        </div>
+
+        <label class="btn" title="Upload a Yahoo Finance, StockAnalysis, or Investing.com CSV">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+          Import CSV
+          <input id="csvInput" type="file" accept=".csv,text/csv" class="sr-only" />
+        </label>
+
+        <button id="exportBtn" type="button" class="btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          Export
+        </button>
+
+        <button id="themeBtn" type="button" class="btn" aria-label="Toggle color theme" title="Toggle light/dark mode">
+          <span id="themeIcon">🌙</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="statusBanner" class="status">
+      <span id="statusText"></span>
+      <button id="dismissStatus" type="button">Dismiss</button>
+    </div>
+
+    <section class="kpis" aria-label="Key metrics">
+      <article class="card kpi">
+        <div class="kpi-top"><span class="kpi-label">Latest Close</span><span id="kpiDate" class="mono">—</span></div>
+        <div class="kpi-main">
+          <span id="kpiClose" class="kpi-val tabular">—</span>
+          <span id="kpiDayPct" class="badge flat tabular">—</span>
+        </div>
+        <div id="kpiCloseSub" class="kpi-sub tabular">—</div>
+      </article>
+
+      <article class="card kpi">
+        <div class="kpi-top"><span class="kpi-label">Latest Open</span><span>Overnight Gap</span></div>
+        <div class="kpi-main">
+          <span id="kpiOpen" class="kpi-val tabular">—</span>
+          <span id="kpiGapPct" class="badge flat tabular">—</span>
+        </div>
+        <div id="kpiOpenSub" class="kpi-sub tabular">—</div>
+      </article>
+
+      <article class="card kpi">
+        <div class="kpi-top"><span id="kpiPeriodLabel" class="kpi-label">Period Return</span><span id="kpiRangeDates">—</span></div>
+        <div class="kpi-main">
+          <span id="kpiPeriodPct" class="kpi-val tabular">—</span>
+          <span id="kpiPeriodAbs" class="tabular" style="font-size:13px;font-weight:600;color:var(--muted)">—</span>
+        </div>
+        <div id="kpiPeriodSub" class="kpi-sub tabular">—</div>
+      </article>
+
+      <article class="card kpi">
+        <div class="kpi-top"><span class="kpi-label">Win Rate &amp; Extremes</span><span id="kpiWinCount" class="tabular">—</span></div>
+        <div class="kpi-main">
+          <span id="kpiWinRate" class="kpi-val tabular">—</span>
+          <span id="kpiAvgPct" class="tabular" style="font-size:13px;font-weight:600;color:var(--muted)">—</span>
+        </div>
+        <div id="kpiExtremes" class="kpi-sub tabular">—</div>
+      </article>
+    </section>
+
+    <section class="charts">
+      <article class="card chart-card">
+        <div class="chart-head">
+          <div>
+            <h2>Open / Close Price &amp; Daily Range</h2>
+            <div class="legend">
+              <span><i class="swatch" style="background:var(--success)"></i>Up session (Close ≥ Open)</span>
+              <span><i class="swatch" style="background:var(--error)"></i>Down session (Close &lt; Open)</span>
+            </div>
+          </div>
+          <div class="seg seg-subtle">
+            <button id="chartCandleBtn" type="button">Candles</button>
+            <button id="chartLineBtn" type="button">Open vs Close</button>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="priceCanvas"></canvas></div>
+      </article>
+
+      <article class="card chart-card">
+        <div class="chart-head">
+          <div>
+            <h2 id="pctChartTitle">Daily % Gain / Loss</h2>
+            <p id="pctChartSub">Close compared to prior session close</p>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="pctCanvas"></canvas></div>
+      </article>
+    </section>
+
+    <section class="card table-card">
+      <div class="table-head">
+        <div>
+          <h2>Daily Session History</h2>
+          <p id="tableSummary">Click any column header to sort</p>
+        </div>
+        <div class="table-tools">
+          <input id="dateSearch" class="search-input" type="text" placeholder="Filter date (e.g. Dec 17)…" />
+          <div class="seg seg-subtle">
+            <button data-dir="all" type="button" class="dir-btn">All</button>
+            <button data-dir="up" type="button" class="dir-btn">Gainers</button>
+            <button data-dir="down" type="button" class="dir-btn">Losers</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th data-sort="date" class="sortable">Date <span class="sort-ind"></span></th>
+              <th data-sort="open" class="sortable right">Open <span class="sort-ind"></span></th>
+              <th data-sort="close" class="sortable right">Close <span class="sort-ind"></span></th>
+              <th data-sort="dollarChg" class="sortable right">Change ($) <span class="sort-ind"></span></th>
+              <th data-sort="pctChg" class="sortable right">Gain / Loss (%) <span class="sort-ind"></span></th>
+              <th data-sort="gapPct" class="sortable right">Open Gap (%) <span class="sort-ind"></span></th>
+              <th>Day Range (L–H)</th>
+              <th data-sort="volume" class="sortable right">Volume <span class="sort-ind"></span></th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <p id="sourceNote">Preloaded QQQ daily data (Nov 12 – Dec 23, 2026). Auto-updates if deployed with the included GitHub Actions workflow.</p>
+      <button id="resetDataBtn" type="button" class="link-btn" style="display:none">Reset to loaded dataset</button>
+    </footer>
+  </div>
+
+  <div id="tooltip" class="tooltip">
+    <div id="ttDate" class="tt-date"></div>
+    <div id="ttBody" class="tabular"></div>
+  </div>
+
+  <script>
+    // Embedded fallback so index.html works even if opened directly via file://
+    const FALLBACK_DATA = [
+      { date: "2026-11-12", open: 680.32, high: 694.56, low: 679.83, close: 688.17, volume: 37219462 },
+      { date: "2026-11-13", open: 688.54, high: 688.75, low: 671.68, close: 679.89, volume: 42098628 },
+      { date: "2026-11-16", open: 671.04, high: 672.15, low: 660.48, close: 661.75, volume: 43576955 },
+      { date: "2026-11-17", open: 663.05, high: 663.36, low: 646.64, close: 656.95, volume: 55693846 },
+      { date: "2026-11-18", open: 661.03, high: 662.80, low: 653.05, close: 659.51, volume: 45145655 },
+      { date: "2026-11-19", open: 671.09, high: 676.49, low: 644.34, close: 645.04, volume: 71465406 },
+      { date: "2026-11-20", open: 638.84, high: 643.28, low: 606.23, close: 608.45, volume: 134753507 },
+      { date: "2026-11-23", open: 655.98, high: 657.53, low: 641.95, close: 651.03, volume: 85330835 },
+      { date: "2026-11-24", open: 640.04, high: 648.00, low: 631.15, close: 638.10, volume: 57682101 },
+      { date: "2026-11-25", open: 617.10, high: 634.89, low: 607.74, close: 633.93, volume: 81996734 },
+      { date: "2026-11-27", open: 645.72, high: 651.34, low: 636.72, close: 650.99, volume: 35503690 },
+      { date: "2026-11-30", open: 655.79, high: 661.76, low: 653.39, close: 658.15, volume: 50402643 },
+      { date: "2026-12-01", open: 661.38, high: 671.01, low: 659.50, close: 670.01, volume: 50007446 },
+      { date: "2026-12-02", open: 665.46, high: 669.61, low: 662.01, close: 666.26, volume: 37640379 },
+      { date: "2026-12-03", open: 663.53, high: 675.47, low: 663.42, close: 672.16, volume: 39673339 },
+      { date: "2026-12-04", open: 660.76, high: 663.93, low: 652.06, close: 654.41, volume: 53360592 },
+      { date: "2026-12-07", open: 646.74, high: 648.66, low: 641.28, close: 644.16, volume: 39523935 },
+      { date: "2026-12-08", open: 646.23, high: 652.18, low: 643.97, close: 649.73, volume: 33117056 },
+      { date: "2026-12-09", open: 646.68, high: 655.39, low: 641.40, close: 653.69, volume: 44792402 },
+      { date: "2026-12-10", open: 646.71, high: 657.43, low: 631.66, close: 632.60, volume: 58733390 },
+      { date: "2026-12-11", open: 633.65, high: 645.28, low: 631.68, close: 640.57, volume: 54955568 },
+      { date: "2026-12-14", open: 641.58, high: 650.16, low: 631.74, close: 631.80, volume: 38952873 },
+      { date: "2026-12-15", open: 637.32, high: 639.23, low: 626.34, close: 626.53, volume: 42917023 },
+      { date: "2026-12-16", open: 635.36, high: 641.92, low: 627.83, close: 638.94, volume: 49667291 },
+      { date: "2026-12-17", open: 650.66, high: 667.68, low: 650.19, close: 667.39, volume: 60190555 },
+      { date: "2026-12-18", open: 664.88, high: 678.00, low: 663.33, close: 677.90, volume: 64389046 },
+      { date: "2026-12-21", open: 679.91, high: 681.60, low: 672.93, close: 677.99, volume: 43646005 },
+      { date: "2026-12-22", open: 670.20, high: 670.27, low: 663.36, close: 669.19, volume: 38050000 },
+      { date: "2026-12-23", open: 668.00, high: 677.74, low: 666.39, close: 677.26, volume: 30700000 }
+    ];
+
+    // Theme setup
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      document.getElementById("themeIcon").textContent = theme === "dark" ? "☀️" : "🌙";
+      try { localStorage.setItem("qqq-theme", theme); } catch {}
+    }
+    const savedTheme = (() => { try { return localStorage.getItem("qqq-theme"); } catch { return null; } })();
+    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    applyTheme(savedTheme || (prefersDark ? "dark" : "light"));
+
+    const state = {
+      baseData: FALLBACK_DATA.slice(),
+      baseSource: "Preloaded QQQ daily data (Nov 12 – Dec 23, 2026; StockAnalysis / Seeking Alpha / MarketBeat / Google Finance).",
+      enriched: [],
+      mode: "close",
+      timeframe: "all",
+      chartType: "candle",
+      sortKey: "date",
+      sortDir: "desc",
+      dirFilter: "all",
+      search: "",
+      hoverIdx: -1
+    };
+
+    function cssVar(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+    function getPalette() {
+      return {
+        fg: cssVar("--fg"),
+        muted: cssVar("--muted"),
+        border: cssVar("--border"),
+        primary: cssVar("--primary"),
+        success: cssVar("--success"),
+        error: cssVar("--error"),
+        openLine: cssVar("--open-line")
+      };
+    }
+
+    const fmtPrice = (v) => v == null || Number.isNaN(v) ? "—" : "$" + v.toFixed(2);
+    const fmtSignedDollar = (v) => v == null || Number.isNaN(v) ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}$${Math.abs(v).toFixed(2)}`;
+    const fmtSignedPct = (v) => v == null || Number.isNaN(v) ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)}%`;
+    const fmtVol = (v) => {
+      if (!v || Number.isNaN(v)) return "—";
+      if (v >= 1e9) return (v / 1e9).toFixed(2) + "B";
+      if (v >= 1e6) return (v / 1e6).toFixed(2) + "M";
+      if (v >= 1e3) return (v / 1e3).toFixed(1) + "K";
+      return String(Math.round(v));
+    };
+    const parseIsoDate = (iso) => {
+      const [y, m, d] = iso.split("-").map(Number);
+      return new Date(Date.UTC(y, m - 1, d));
+    };
+    const fmtShortDate = (iso) => parseIsoDate(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+    const fmtFullDate = (iso) => parseIsoDate(iso).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+    function enrichData(rows) {
+      const sorted = rows
+        .filter((r) => r && r.date && Number.isFinite(r.open) && Number.isFinite(r.close))
+        .map((r) => ({
+          ...r,
+          high: Number.isFinite(r.high) ? r.high : Math.max(r.open, r.close),
+          low: Number.isFinite(r.low) ? r.low : Math.min(r.open, r.close),
+          volume: Number.isFinite(r.volume) ? r.volume : 0
+        }))
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      return sorted.map((r, i) => {
+        const prev = i > 0 ? sorted[i - 1] : null;
+        const closeChg = prev ? r.close - prev.close : null;
+        const closePct = prev && prev.close ? (closeChg / prev.close) * 100 : null;
+        const openChg = r.close - r.open;
+        const openPct = r.open ? (openChg / r.open) * 100 : null;
+        const gapChg = prev ? r.open - prev.close : null;
+        const gapPct = prev && prev.close ? (gapChg / prev.close) * 100 : null;
+        return {
+          ...r,
+          prevClose: prev ? prev.close : null,
+          closeChg, closePct, openChg, openPct, gapChg, gapPct,
+          label: fmtShortDate(r.date),
+          fullLabel: fmtFullDate(r.date)
+        };
+      });
+    }
+
+    function getActiveSlice() {
+      return state.timeframe === "all" ? state.enriched : state.enriched.slice(-Number(state.timeframe));
+    }
+    function getMetrics(row) {
+      return state.mode === "open"
+        ? { dollar: row.openChg, pct: row.openPct }
+        : { dollar: row.closeChg, pct: row.closePct };
+    }
+    function toneClass(val) {
+      if (val == null || Number.isNaN(val)) return "flat";
+      return val >= 0 ? "up" : "down";
+    }
+
+    function updateControlStyles() {
+      document.getElementById("modeCloseBtn").classList.toggle("active", state.mode === "close");
+      document.getElementById("modeOpenBtn").classList.toggle("active", state.mode === "open");
+      document.getElementById("chartCandleBtn").classList.toggle("active", state.chartType === "candle");
+      document.getElementById("chartLineBtn").classList.toggle("active", state.chartType === "line");
+      document.querySelectorAll(".tf-btn").forEach((b) => b.classList.toggle("active", b.dataset.tf === state.timeframe));
+      document.querySelectorAll(".dir-btn").forEach((b) => b.classList.toggle("active", b.dataset.dir === state.dirFilter));
+    }
+
+    function renderKPIs(data) {
+      if (!data.length) return;
+      const latest = data[data.length - 1];
+      const first = data[0];
+      const lm = getMetrics(latest);
+
+      document.getElementById("kpiDate").textContent = latest.label;
+      document.getElementById("kpiClose").textContent = fmtPrice(latest.close);
+      const dayPct = document.getElementById("kpiDayPct");
+      dayPct.textContent = fmtSignedPct(lm.pct);
+      dayPct.className = `badge tabular ${toneClass(lm.pct)}`;
+      document.getElementById("kpiCloseSub").textContent = state.mode === "close"
+        ? `${fmtSignedDollar(latest.closeChg)} vs prior close (${fmtPrice(latest.prevClose)})`
+        : `${fmtSignedDollar(latest.openChg)} intraday (O ${fmtPrice(latest.open)} → C ${fmtPrice(latest.close)})`;
+
+      document.getElementById("kpiOpen").textContent = fmtPrice(latest.open);
+      const gapEl = document.getElementById("kpiGapPct");
+      gapEl.textContent = fmtSignedPct(latest.gapPct);
+      gapEl.className = `badge tabular ${toneClass(latest.gapPct)}`;
+      document.getElementById("kpiOpenSub").textContent = latest.gapChg != null
+        ? `${fmtSignedDollar(latest.gapChg)} gap · Range ${fmtPrice(latest.low)}–${fmtPrice(latest.high)}`
+        : `Range ${fmtPrice(latest.low)}–${fmtPrice(latest.high)}`;
+
+      const anchor = state.mode === "open" ? first.open : (first.prevClose != null ? first.prevClose : first.close);
+      const pAbs = latest.close - anchor;
+      const pPct = anchor ? (pAbs / anchor) * 100 : null;
+      const pHigh = Math.max(...data.map((d) => d.high));
+      const pLow = Math.min(...data.map((d) => d.low));
+
+      document.getElementById("kpiPeriodLabel").textContent = state.timeframe === "all" ? "Period Return" : `${data.length}-Day Return`;
+      document.getElementById("kpiRangeDates").textContent = `${first.label} – ${latest.label}`;
+      const pPctEl = document.getElementById("kpiPeriodPct");
+      pPctEl.textContent = fmtSignedPct(pPct);
+      pPctEl.className = `kpi-val tabular ${toneClass(pPct)}`;
+      document.getElementById("kpiPeriodAbs").textContent = fmtSignedDollar(pAbs);
+      document.getElementById("kpiPeriodSub").textContent = `Period L–H: ${fmtPrice(pLow)} – ${fmtPrice(pHigh)}`;
+
+      const valid = data.map((d) => ({ date: d.label, pct: getMetrics(d).pct })).filter((x) => x.pct != null);
+      const wins = valid.filter((x) => x.pct >= 0).length;
+      const wr = valid.length ? (wins / valid.length) * 100 : 0;
+      const avg = valid.length ? valid.reduce((a, b) => a + b.pct, 0) / valid.length : 0;
+      const best = valid.length ? valid.reduce((a, b) => (b.pct > a.pct ? b : a)) : null;
+      const worst = valid.length ? valid.reduce((a, b) => (b.pct < a.pct ? b : a)) : null;
+
+      document.getElementById("kpiWinCount").textContent = `${wins} up / ${valid.length - wins} down`;
+      document.getElementById("kpiWinRate").textContent = valid.length ? `${wr.toFixed(0)}%` : "—";
+      document.getElementById("kpiAvgPct").textContent = valid.length ? `Avg ${fmtSignedPct(avg)}` : "—";
+      document.getElementById("kpiExtremes").innerHTML = best && worst
+        ? `<span>Best <strong class="up">${fmtSignedPct(best.pct)}</strong> (${best.date})</span><span>·</span><span>Worst <strong class="down">${fmtSignedPct(worst.pct)}</strong> (${worst.date})</span>`
+        : "—";
+
+      document.getElementById("pctChartTitle").textContent =
+        state.mode === "close" ? "Daily % Gain / Loss (Close-to-Close)" : "Intraday % Gain / Loss (Open → Close)";
+      document.getElementById("pctChartSub").textContent =
+        state.mode === "close" ? "Close compared to previous session close" : "Session close compared to that day's open";
+      document.getElementById("datasetBadge").textContent =
+        `${state.enriched.length} sessions · ${state.enriched[0].label} – ${state.enriched[state.enriched.length - 1].label}`;
+    }
+
+    function setupCanvas(canvas) {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(200, Math.floor(rect.width));
+      const h = Math.max(180, Math.floor(rect.height));
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      return { ctx, w, h };
+    }
+
+    function drawPriceChart(data) {
+      const canvas = document.getElementById("priceCanvas");
+      const { ctx, w, h } = setupCanvas(canvas);
+      if (!data.length) return;
+      const p = getPalette();
+
+      const pad = { top: 14, right: 12, bottom: 28, left: 56 };
+      const plotW = w - pad.left - pad.right;
+      const plotH = h - pad.top - pad.bottom;
+      const priceH = plotH * 0.79;
+      const volTop = pad.top + priceH + 8;
+      const volH = plotH - priceH - 8;
+
+      const rawMin = Math.min(...data.map((d) => d.low));
+      const rawMax = Math.max(...data.map((d) => d.high));
+      const span = Math.max(1, rawMax - rawMin);
+      const yMin = rawMin - span * 0.08;
+      const yMax = rawMax + span * 0.08;
+      const maxVol = Math.max(1, ...data.map((d) => d.volume || 0));
+
+      const yToPx = (val) => pad.top + ((yMax - val) / (yMax - yMin)) * priceH;
+      const step = plotW / data.length;
+      const xCenter = (i) => pad.left + i * step + step / 2;
+
+      ctx.font = "12px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (let t = 0; t <= 4; t++) {
+        const val = yMin + ((yMax - yMin) * t) / 4;
+        const y = Math.round(yToPx(val)) + 0.5;
+        ctx.strokeStyle = p.border;
+        ctx.globalAlpha = 0.65;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(w - pad.right, y);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = p.muted;
+        ctx.fillText("$" + val.toFixed(0), pad.left - 8, y);
+      }
+
+      if (state.hoverIdx >= 0 && state.hoverIdx < data.length) {
+        ctx.fillStyle = p.primary;
+        ctx.globalAlpha = 0.1;
+        ctx.fillRect(pad.left + state.hoverIdx * step, pad.top, step, plotH);
+        ctx.globalAlpha = 1;
+      }
+
+      const barW = Math.max(2, Math.min(24, step * 0.62));
+      data.forEach((d, i) => {
+        if (!d.volume) return;
+        const vh = (d.volume / maxVol) * volH;
+        ctx.fillStyle = d.close >= d.open ? p.success : p.error;
+        ctx.globalAlpha = state.hoverIdx === i ? 0.58 : 0.25;
+        ctx.fillRect(xCenter(i) - barW / 2, volTop + (volH - vh), barW, vh);
+      });
+      ctx.globalAlpha = 1;
+
+      if (state.chartType === "candle") {
+        data.forEach((d, i) => {
+          const cx = xCenter(i);
+          const color = d.close >= d.open ? p.success : p.error;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = state.hoverIdx === i ? 2 : 1.3;
+          ctx.beginPath();
+          ctx.moveTo(cx, yToPx(d.high));
+          ctx.lineTo(cx, yToPx(d.low));
+          ctx.stroke();
+          const yO = yToPx(d.open);
+          const yC = yToPx(d.close);
+          ctx.fillStyle = color;
+          ctx.fillRect(cx - barW / 2, Math.min(yO, yC), barW, Math.max(2, Math.abs(yC - yO)));
+        });
+      } else {
+        const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + priceH);
+        grad.addColorStop(0, "rgba(37, 99, 235, 0.20)");
+        grad.addColorStop(1, "rgba(37, 99, 235, 0.0)");
+        ctx.beginPath();
+        data.forEach((d, i) => {
+          const x = xCenter(i), y = yToPx(d.close);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.lineTo(xCenter(data.length - 1), pad.top + priceH);
+        ctx.lineTo(xCenter(0), pad.top + priceH);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.strokeStyle = p.openLine;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        data.forEach((d, i) => {
+          const x = xCenter(i), y = yToPx(d.open);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.strokeStyle = p.primary;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        data.forEach((d, i) => {
+          const x = xCenter(i), y = yToPx(d.close);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        if (data.length <= 65) {
+          data.forEach((d, i) => {
+            const x = xCenter(i), isH = state.hoverIdx === i;
+            ctx.beginPath(); ctx.arc(x, yToPx(d.open), isH ? 4.5 : 2.3, 0, Math.PI * 2); ctx.fillStyle = p.openLine; ctx.fill();
+            ctx.beginPath(); ctx.arc(x, yToPx(d.close), isH ? 5 : 2.8, 0, Math.PI * 2); ctx.fillStyle = p.primary; ctx.fill();
+          });
+        }
+
+        ctx.font = "12px system-ui, sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.fillStyle = p.primary; ctx.fillRect(pad.left + 4, pad.top + 3, 12, 3);
+        ctx.fillStyle = p.fg; ctx.fillText("Close", pad.left + 20, pad.top - 2);
+        ctx.fillStyle = p.openLine; ctx.fillRect(pad.left + 64, pad.top + 3, 12, 3);
+        ctx.fillStyle = p.fg; ctx.fillText("Open", pad.left + 80, pad.top - 2);
+      }
+
+      ctx.font = "12px system-ui, sans-serif";
+      ctx.fillStyle = p.muted;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      const maxLabels = Math.max(2, Math.floor(plotW / 74));
+      const stride = Math.max(1, Math.ceil(data.length / maxLabels));
+      for (let i = 0; i < data.length; i += stride) ctx.fillText(data[i].label, xCenter(i), h - 19);
+    }
+
+    function drawPctChart(data) {
+      const canvas = document.getElementById("pctCanvas");
+      const { ctx, w, h } = setupCanvas(canvas);
+      if (!data.length) return;
+      const p = getPalette();
+
+      const pad = { top: 16, right: 10, bottom: 28, left: 48 };
+      const plotW = w - pad.left - pad.right;
+      const plotH = h - pad.top - pad.bottom;
+
+      const vals = data.map((d) => getMetrics(d).pct).filter((v) => v != null);
+      const maxAbs = Math.max(1, ...vals.map((v) => Math.abs(v))) * 1.18;
+      const yToPx = (val) => pad.top + ((maxAbs - val) / (2 * maxAbs)) * plotH;
+      const zeroY = Math.round(yToPx(0)) + 0.5;
+      const step = plotW / data.length;
+      const barW = Math.max(2, Math.min(24, step * 0.68));
+      const xCenter = (i) => pad.left + i * step + step / 2;
+
+      ctx.font = "12px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      [maxAbs * 0.85, maxAbs * 0.425, 0, -maxAbs * 0.425, -maxAbs * 0.85].forEach((val) => {
+        const y = Math.round(yToPx(val)) + 0.5;
+        ctx.strokeStyle = val === 0 ? p.muted : p.border;
+        ctx.globalAlpha = val === 0 ? 0.9 : 0.55;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(w - pad.right, y);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = p.muted;
+        ctx.fillText(val === 0 ? "0%" : (val > 0 ? "+" : "−") + Math.abs(val).toFixed(1) + "%", pad.left - 6, y);
+      });
+
+      if (state.hoverIdx >= 0 && state.hoverIdx < data.length) {
+        ctx.fillStyle = p.primary;
+        ctx.globalAlpha = 0.1;
+        ctx.fillRect(pad.left + state.hoverIdx * step, pad.top, step, plotH);
+        ctx.globalAlpha = 1;
+      }
+
+      data.forEach((d, i) => {
+        const pct = getMetrics(d).pct;
+        if (pct == null) return;
+        const yVal = yToPx(pct);
+        ctx.fillStyle = pct >= 0 ? p.success : p.error;
+        ctx.globalAlpha = state.hoverIdx === -1 || state.hoverIdx === i ? 0.92 : 0.42;
+        ctx.fillRect(xCenter(i) - barW / 2, Math.min(zeroY, yVal), barW, Math.max(2, Math.abs(yVal - zeroY)));
+      });
+      ctx.globalAlpha = 1;
+
+      ctx.font = "12px system-ui, sans-serif";
+      ctx.fillStyle = p.muted;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      const maxLabels = Math.max(2, Math.floor(plotW / 74));
+      const stride = Math.max(1, Math.ceil(data.length / maxLabels));
+      for (let i = 0; i < data.length; i += stride) ctx.fillText(data[i].label, xCenter(i), h - 19);
+    }
+
+    function renderCharts() {
+      const slice = getActiveSlice();
+      drawPriceChart(slice);
+      drawPctChart(slice);
+    }
+
+    const tooltip = document.getElementById("tooltip");
+    function showTooltip(idx, cx, cy) {
+      const d = getActiveSlice()[idx];
+      if (!d) return;
+      document.getElementById("ttDate").textContent = d.fullLabel;
+      document.getElementById("ttBody").innerHTML = `
+        <div class="tt-row"><span class="k">Open</span><strong>${fmtPrice(d.open)}</strong></div>
+        <div class="tt-row"><span class="k">Close</span><strong>${fmtPrice(d.close)}</strong></div>
+        <div class="tt-row"><span class="k">High / Low</span><span>${fmtPrice(d.high)} / ${fmtPrice(d.low)}</span></div>
+        <div class="tt-row tt-sep"><span class="k">Close vs Prev</span><strong class="${toneClass(d.closePct)}">${fmtSignedDollar(d.closeChg)} (${fmtSignedPct(d.closePct)})</strong></div>
+        <div class="tt-row"><span class="k">Open → Close</span><strong class="${toneClass(d.openPct)}">${fmtSignedDollar(d.openChg)} (${fmtSignedPct(d.openPct)})</strong></div>
+        <div class="tt-row"><span class="k">Open Gap</span><span class="${toneClass(d.gapPct)}">${fmtSignedPct(d.gapPct)}</span></div>
+        <div class="tt-row"><span class="k">Volume</span><span>${fmtVol(d.volume)}</span></div>
+      `;
+      const tw = 240, th = 195;
+      let left = cx + 14, top = cy - 12;
+      if (left + tw > window.innerWidth - 10) left = cx - tw - 14;
+      if (top + th > window.innerHeight - 10) top = window.innerHeight - th - 10;
+      tooltip.style.left = Math.max(10, left) + "px";
+      tooltip.style.top = Math.max(10, top) + "px";
+      tooltip.classList.add("visible");
+    }
+    function hideTooltip() {
+      tooltip.classList.remove("visible");
+      if (state.hoverIdx !== -1) { state.hoverIdx = -1; renderCharts(); }
+    }
+    function attachHover(id, leftPad) {
+      const c = document.getElementById(id);
+      c.addEventListener("pointermove", (e) => {
+        const data = getActiveSlice();
+        if (!data.length) return;
+        const rect = c.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const plotW = rect.width - leftPad - 12;
+        if (x < leftPad || x > rect.width - 12) return hideTooltip();
+        const idx = Math.max(0, Math.min(data.length - 1, Math.floor(((x - leftPad) / plotW) * data.length)));
+        if (idx !== state.hoverIdx) { state.hoverIdx = idx; renderCharts(); }
+        showTooltip(idx, e.clientX, e.clientY);
+      });
+      c.addEventListener("pointerleave", hideTooltip);
+    }
+
+    function renderTable() {
+      const q = state.search.trim().toLowerCase();
+      const rows = getActiveSlice().filter((d) => {
+        const m = getMetrics(d);
+        if (state.dirFilter === "up" && (m.pct == null || m.pct < 0)) return false;
+        if (state.dirFilter === "down" && (m.pct == null || m.pct >= 0)) return false;
+        if (q && !d.date.toLowerCase().includes(q) && !d.fullLabel.toLowerCase().includes(q) && !d.label.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const mult = state.sortDir === "asc" ? 1 : -1;
+      rows.sort((a, b) => {
+        if (state.sortKey === "date") return a.date.localeCompare(b.date) * mult;
+        const getVal = (r) => state.sortKey === "dollarChg" ? getMetrics(r).dollar : state.sortKey === "pctChg" ? getMetrics(r).pct : r[state.sortKey];
+        const va = getVal(a), vb = getVal(b);
+        if (va == null && vb == null) return 0;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return (va - vb) * mult;
+      });
+
+      document.querySelectorAll("th.sortable").forEach((th) => {
+        th.querySelector(".sort-ind").textContent = th.dataset.sort === state.sortKey ? (state.sortDir === "asc" ? "↑" : "↓") : "";
+      });
+
+      const tbody = document.getElementById("tableBody");
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:30px;color:var(--muted)">No sessions match your filters.</td></tr>`;
+      } else {
+        tbody.innerHTML = rows.map((d) => {
+          const m = getMetrics(d);
+          const tc = toneClass(m.pct);
+          const span = Math.max(0.01, d.high - d.low);
+          const oPos = Math.max(0, Math.min(100, ((d.open - d.low) / span) * 100));
+          const cPos = Math.max(0, Math.min(100, ((d.close - d.low) / span) * 100));
+          const barL = Math.min(oPos, cPos);
+          const barW = Math.max(4, Math.abs(cPos - oPos));
+          const barColor = d.close >= d.open ? "var(--success)" : "var(--error)";
+          return `
+            <tr class="tabular">
+              <td><strong>${d.label}</strong><div class="date-sub">${d.date}</div></td>
+              <td class="right">${fmtPrice(d.open)}</td>
+              <td class="right"><strong>${fmtPrice(d.close)}</strong></td>
+              <td class="right ${tc}" style="font-weight:600">${fmtSignedDollar(m.dollar)}</td>
+              <td class="right"><span class="badge ${tc}">${fmtSignedPct(m.pct)}</span></td>
+              <td class="right ${toneClass(d.gapPct)}">${fmtSignedPct(d.gapPct)}</td>
+              <td class="range-cell">
+                <div class="range-track"><div class="range-fill" style="left:${barL.toFixed(1)}%;width:${barW.toFixed(1)}%;background:${barColor}"></div></div>
+                <div class="range-ends"><span>${d.low.toFixed(0)}</span><span>${d.high.toFixed(0)}</span></div>
+              </td>
+              <td class="right" style="color:var(--muted)">${fmtVol(d.volume)}</td>
+            </tr>`;
+        }).join("");
+      }
+
+      document.getElementById("tableSummary").textContent =
+        `Showing ${rows.length} of ${getActiveSlice().length} sessions · % mode: ${state.mode === "close" ? "Close vs prior close" : "Open → Close"}`;
+    }
+
+    function showStatus(msg, isError = false) {
+      const b = document.getElementById("statusBanner");
+      document.getElementById("statusText").textContent = msg;
+      b.classList.add("show");
+      b.style.color = isError ? "var(--error)" : "var(--success)";
+      b.style.borderColor = isError ? "var(--error)" : "var(--success)";
+      b.style.background = isError ? "var(--error-bg)" : "var(--success-bg)";
+    }
+
+    function splitCsvLine(line) {
+      const out = []; let cur = "", inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') { if (inQ && line[i + 1] === '"') { cur += '"'; i++; } else inQ = !inQ; }
+        else if (ch === "," && !inQ) { out.push(cur.trim()); cur = ""; }
+        else cur += ch;
+      }
+      out.push(cur.trim());
+      return out;
+    }
+    function parseNum(s) {
+      if (!s) return NaN;
+      const c = String(s).replace(/[$,\s]/g, "").toUpperCase();
+      if (c.endsWith("B")) return parseFloat(c) * 1e9;
+      if (c.endsWith("M")) return parseFloat(c) * 1e6;
+      if (c.endsWith("K")) return parseFloat(c) * 1e3;
+      return parseFloat(c);
+    }
+    function parseDateToIso(raw) {
+      const s = String(raw || "").trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const d = new Date(s);
+      if (Number.isNaN(d.getTime())) return null;
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function importCsv(file) {
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const lines = String(r.result || "").split(/\r?\n/).filter((l) => l.trim());
+          if (lines.length < 2) throw new Error("CSV needs a header row and at least one data row.");
+          const hdr = splitCsvLine(lines[0]).map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ""));
+          const find = (names) => hdr.findIndex((h) => names.some((n) => h === n || h.includes(n)));
+          const iD = find(["date"]), iO = find(["open"]), iC = find(["close", "price", "last"]), iH = find(["high"]), iL = find(["low"]), iV = find(["volume", "vol"]);
+          if (iD === -1 || iO === -1 || iC === -1) throw new Error("CSV must include Date, Open, and Close columns.");
+          const parsed = [];
+          for (let i = 1; i < lines.length; i++) {
+            const cols = splitCsvLine(lines[i]);
+            const date = parseDateToIso(cols[iD]), open = parseNum(cols[iO]), close = parseNum(cols[iC]);
+            if (!date || !Number.isFinite(open) || !Number.isFinite(close)) continue;
+            const high = iH !== -1 ? parseNum(cols[iH]) : Math.max(open, close);
+            const low = iL !== -1 ? parseNum(cols[iL]) : Math.min(open, close);
+            const volume = iV !== -1 ? parseNum(cols[iV]) : 0;
+            parsed.push({ date, open, high: Number.isFinite(high) ? high : Math.max(open, close), low: Number.isFinite(low) ? low : Math.min(open, close), close, volume: Number.isFinite(volume) ? volume : 0 });
+          }
+          if (!parsed.length) throw new Error("No valid OHLC rows found in that CSV.");
+          state.enriched = enrichData(parsed);
+          state.timeframe = "all";
+          document.getElementById("resetDataBtn").style.display = "inline";
+          document.getElementById("sourceNote").textContent = `Custom CSV loaded: ${file.name} (${state.enriched.length} sessions).`;
+          showStatus(`Loaded ${state.enriched.length} sessions from ${file.name}.`);
+          renderAll();
+        } catch (err) {
+          showStatus(err.message || "Failed to parse CSV.", true);
+        }
+      };
+      r.readAsText(file);
+    }
+
+    function exportCsv() {
+      const hdr = "Date,Open,High,Low,Close,Close_to_Close_Chg,Close_to_Close_Pct,Open_to_Close_Chg,Open_to_Close_Pct,Volume";
+      const rows = getActiveSlice().map((d) => [
+        d.date, d.open.toFixed(2), d.high.toFixed(2), d.low.toFixed(2), d.close.toFixed(2),
+        d.closeChg == null ? "" : d.closeChg.toFixed(2), d.closePct == null ? "" : d.closePct.toFixed(2) + "%",
+        d.openChg.toFixed(2), d.openPct.toFixed(2) + "%", d.volume || ""
+      ].join(","));
+      const blob = new Blob([[hdr, ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = "qqq-open-close-history.csv";
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function renderAll() {
+      updateControlStyles();
+      renderKPIs(getActiveSlice());
+      renderCharts();
+      renderTable();
+    }
+
+    // Bind events
+    document.getElementById("modeCloseBtn").addEventListener("click", () => { state.mode = "close"; renderAll(); });
+    document.getElementById("modeOpenBtn").addEventListener("click", () => { state.mode = "open"; renderAll(); });
+    document.getElementById("chartCandleBtn").addEventListener("click", () => { state.chartType = "candle"; renderAll(); });
+    document.getElementById("chartLineBtn").addEventListener("click", () => { state.chartType = "line"; renderAll(); });
+    document.querySelectorAll(".tf-btn").forEach((b) => b.addEventListener("click", () => { state.timeframe = b.dataset.tf; state.hoverIdx = -1; renderAll(); }));
+    document.querySelectorAll(".dir-btn").forEach((b) => b.addEventListener("click", () => { state.dirFilter = b.dataset.dir; updateControlStyles(); renderTable(); }));
+    document.getElementById("dateSearch").addEventListener("input", (e) => { state.search = e.target.value; renderTable(); });
+    document.querySelectorAll("th.sortable").forEach((th) => th.addEventListener("click", () => {
+      const k = th.dataset.sort;
+      state.sortDir = state.sortKey === k ? (state.sortDir === "asc" ? "desc" : "asc") : "desc";
+      state.sortKey = k;
+      renderTable();
+    }));
+    document.getElementById("csvInput").addEventListener("change", (e) => { if (e.target.files?.[0]) importCsv(e.target.files[0]); e.target.value = ""; });
+    document.getElementById("exportBtn").addEventListener("click", exportCsv);
+    document.getElementById("dismissStatus").addEventListener("click", () => document.getElementById("statusBanner").classList.remove("show"));
+    document.getElementById("resetDataBtn").addEventListener("click", () => {
+      state.enriched = enrichData(state.baseData);
+      state.timeframe = "all";
+      document.getElementById("resetDataBtn").style.display = "none";
+      document.getElementById("sourceNote").textContent = state.baseSource;
+      document.getElementById("statusBanner").classList.remove("show");
+      renderAll();
+    });
+    document.getElementById("themeBtn").addEventListener("click", () => {
+      applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
+      renderCharts();
+    });
+
+    attachHover("priceCanvas", 56);
+    attachHover("pctCanvas", 48);
+    window.addEventListener("resize", renderCharts);
+
+    // Load data.json when served online (e.g. GitHub Pages); fall back gracefully on file://
+    async function boot() {
+      state.enriched = enrichData(FALLBACK_DATA);
+      renderAll();
+      try {
+        const res = await fetch("./data.json", { cache: "no-store" });
+        if (res.ok) {
+          const json = await res.json();
+          if (Array.isArray(json.sessions) && json.sessions.length) {
+            state.baseData = json.sessions;
+            state.baseSource = json.source ? `${json.source} (updated ${json.updatedAt || "recently"}).` : state.baseSource;
+            state.enriched = enrichData(json.sessions);
+            document.getElementById("sourceNote").textContent = state.baseSource;
+            renderAll();
+          }
+        }
+      } catch {}
+    }
+    boot();
+  </script>
+</body>
+</html>
