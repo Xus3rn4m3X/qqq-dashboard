@@ -1,7 +1,7 @@
 {
   "symbol": "QQQ",
   "name": "Invesco QQQ Trust",
-  "updatedAt": "2026-12-29T22:41:46Z",
+  "updatedAt": "2026-12-30T22:47:03Z",
   "source": "Yahoo Finance daily chart feed (auto-updated via GitHub Actions)",
   "sessions": [
     {
@@ -1016,9 +1016,17 @@
       "date": "2026-12-29",
       "open": 676.47,
       "high": 679.33,
-      "low": 673.29,
+      "low": 673.3,
       "close": 674.72,
-      "volume": 24774694
+      "volume": 25089800
+    },
+    {
+      "date": "2026-12-30",
+      "open": 676.36,
+      "high": 677.92,
+      "low": 665.42,
+      "close": 669.63,
+      "volume": 29609309
     }
   ]
 }
